@@ -1,37 +1,27 @@
-# Защита A2 · Travel Planner
+# A3 defense notes - Travel Planner
+## Start
+On this Windows laptop: npm run db:local, npm run db:setup, npm start.
+Open localhost:3002/trips. Use a separate PostgreSQL database.
 
-## Один запрос за минуту
+## Walkthrough
+1. GET /api/trips?limit=5 and take a valid id from data.
+2. GET /api/trips/:id. The trip has an ordered destinations array.
+3. Show models/trips.repository.js: one LEFT JOIN trips -> trip_destinations -> destinations; jsonb_agg groups related rows.
+4. GET /api/trips/not-a-uuid -> 400. GET with a valid absent UUID -> 404.
+5. POST a new trip. POST its first destination. Repeat visitOrder with a new name: 409. The new destination is rolled back. Test suite proves it with SELECT COUNT(*).
+6. GET /api/reports/destinations - JOIN, GROUP BY, COUNT and SUM.
+7. GET /api/trips/:id?include=external - Open-Meteo weather for first destination. Repeat the same weather query: the 10-minute Map cache avoids the second external call.
 
-Открой [форму создания](http://localhost:3000/trips/new) и вкладку **Network** в браузере. Введи **три пробела** в название, выбери KZ, 10 и 11 июля 2027, бюджет 40000 и статус planned. Нажми **Create trip**. Браузер пропускает пробелы, но сервер убирает их и видит пустое название.
+## Theory - simple answers
+- Primary key identifies one row. Foreign key references a row in another table. UNIQUE prevents equal values for the selected columns.
+- M:N is modelled with the link table trip_destinations. A trip can have many destinations and a destination can belong to many trips.
+- RESTRICT prevents deletion while another row refers to it. CASCADE also deletes child rows; SET NULL removes the reference while keeping the row. Here RESTRICT protects itinerary history.
+- A SQL injection happens when user text becomes part of SQL code. The query uses $1 etc so the database treats it as a value. Sort columns are identifiers and need a whitelist.
+- ACID: Atomicity (all or nothing), Consistency (valid states), Isolation (transactions do not interfere incorrectly), Durability (committed changes persist).
+- Index helps the database find or sort rows faster but costs storage and write work.
+- INNER JOIN only keeps matched records; LEFT JOIN preserves trips even without destinations.
+- External API is called on the backend so keys stay private and timeouts, errors, and cache are controlled in one place.
+- 502 means an upstream failure. 504 means the upstream timed out. 500 is an unexpected error inside our own server.
+- REST Countries v3.1 is deprecated; v5 needs a real key. Weather and exchange continue key-free.
 
-| Где смотреть | Что сказать |
-|---|---|
-| `app.js` | Браузер отправляет POST /trips. Express разбирает поля формы в объект req.body. JSON-парсер и раздача статики этот запрос пропускают. Логгер ждёт события finish. |
-| `routes/trips.routes.js` | В pages совпадения нет. Префикс /trips уже задан в app.js, поэтому здесь срабатывает router.post('/'). |
-| `controllers/trips.controller.js` | prepareForm запоминает исходные значения и имя шаблона в res.locals. Так я могу вернуть ту же форму с заполненным бюджетом. |
-| `middlewares/validate.js` | checkTrip создан вызовом validate(trips). Функция checkFields проверяет шесть полей. trim() убирает пробелы. Для title появляется ошибка, и next(error) пропускает create и обычный обработчик 404. Файл поездок не меняется. |
-| `middlewares/error-handler.js` | Обработчик с четырьмя аргументами ставит статус 400. res.render собирает HTML из trips/form.ejs, header, fields и footer. Под названием видна ошибка. После отправки ответа логгер печатает метод, URL, статус и время. |
-
-**Исправь название на «Алматы».** Теперь next() передаёт управление в create. Сервис проверяет даты и добавляет UUID и время. Репозиторий записывает JSON. Сервер отвечает 303, браузер делает GET страницы поездки. loadItem находит запись по id, show возвращает HTML с кодом 200.
-
-**Чем отличается ошибка дат?** Если выезд 10 июля, а возврат 9 июля, каждая дата корректна сама по себе. Их сравнивает checkDates в сервисе. Express 5 передаёт ошибку из асинхронного контроллера в тот же error-handler.
-
-## Десять вопросов
-
-1. Middleware получает req, res, next. next() продолжает цепочку, next(err) ищет обработчик ошибок. Без ответа или передачи управления запрос зависнет.
-2. Express распознаёт обработчик ошибок по четырём аргументам. Поиск идёт вперёд, поэтому он стоит в конце.
-3. Model хранит данные через repository, View строит HTML через EJS, Controller связывает HTTP с сервисом. Сервис переиспользует правила для HTML и JSON.
-4. params.id приходит из /trips/:id, query.q из ?q=Lake, body.budget из формы.
-5. send отправляет тело, json сериализует объект, render создаёт HTML, redirect возвращает Location и статус перенаправления.
-6. Post/Redirect/Get переводит успешную запись на GET через 303. Обновление страницы повторяет чтение.
-7. <%= %> экранирует пользовательский текст и защищает HTML от внедрения разметки и XSS. <%- %> выводит HTML напрямую, здесь только для include.
-8. Router группирует пути под общим префиксом. /new стоит до /:id, иначе new станет идентификатором.
-9. app.js экспортирует приложение для Supertest. server.js открывает порт при запуске.
-10. CSS отдаётся готовым файлом. HTML меняется с данными и параметрами запроса.
-
-## Что поменять на месте
-
-- Поле hotel. Добавь в lib/schema.js в trips объект с label, type string и max 100. Форма строится из схемы. Выведи поле через <%= trip.hotel %> в views/trips/show.ejs и заполни примеры в data/trips.json. Добавь тест сохранения.
-- Второй фильтр country. Прочитай код в readFilters, сравни с trip.country внутри filter, включи в filters и добавь подписанный input в list.ejs. Проверь Next и API.
-- X-Request-Id. Перед парсерами добавь middleware с req.requestId = crypto.randomUUID(), res.set('X-Request-Id', req.requestId) и next(). Добавь ID в logger на finish. Ранний middleware охватит статику и ошибки парсера.
-- Для 409 конфликта состояния запрети возврат из done в planned в service.update. Загрузи старое состояние, выброси ошибку с kind conflict и errors.status. В error-handler сопоставь conflict с 409. Проверь сообщение и неизменность файла. Статусы HTTP остаются вне сервиса.
+Practice each step yourself before defense. AI assistance is disclosed in AI_USAGE.md.
