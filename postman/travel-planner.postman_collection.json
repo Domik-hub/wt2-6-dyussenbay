@@ -1,0 +1,658 @@
+{
+  "info": {
+    "name": "Travel Planner – Assignment 3 Variant 6",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "tripId",
+      "value": ""
+    },
+    {
+      "key": "tripTitle",
+      "value": ""
+    },
+    {
+      "key": "destName",
+      "value": ""
+    },
+    {
+      "key": "destinationId",
+      "value": ""
+    },
+    {
+      "key": "deleteId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "List trips",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/trips?page=1&limit=5&status=planned&sort=budget&order=desc"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Response shape\", () => { const j=pm.response.json();pm.expect(j.data).to.be.an(\"array\");pm.expect(j.meta).to.include.keys(\"page\",\"limit\",\"total\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create trip",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/trips",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"{{tripTitle}}\",\n  \"country\": \"KZ\",\n  \"startDate\": \"2027-10-10\",\n  \"endDate\": \"2027-10-12\",\n  \"budget\": 45000,\n  \"status\": \"planned\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"tripTitle\",\"Postman trip \"+Date.now());pm.collectionVariables.set(\"destName\",\"Postman destination \"+Date.now());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Response shape\", () => { const j=pm.response.json();pm.expect(j).to.include.keys(\"id\",\"title\",\"country\",\"startDate\",\"budget\",\"status\");pm.expect(j.id).to.be.a(\"string\");pm.collectionVariables.set(\"tripId\",j.id);pm.expect(pm.response.headers.get(\"Location\")).to.equal(\"/api/trips/\"+j.id); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Duplicate trip",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/trips",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"{{tripTitle}}\",\n  \"country\": \"KZ\",\n  \"startDate\": \"2027-10-10\",\n  \"endDate\": \"2027-10-12\",\n  \"budget\": 45000,\n  \"status\": \"planned\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"Response shape\", () => { const j=pm.response.json();pm.expect(j).to.have.property(\"error\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Detail JOIN",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/trips/{{tripId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Response shape\", () => { const j=pm.response.json();pm.expect(j).to.include.keys(\"id\",\"title\",\"country\",\"startDate\",\"budget\",\"status\");pm.expect(j.id).to.be.a(\"string\");pm.expect(j.destinations).to.be.an(\"array\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Update trip",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/trips/{{tripId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"{{tripTitle}}\",\n  \"country\": \"KZ\",\n  \"startDate\": \"2027-10-10\",\n  \"endDate\": \"2027-10-12\",\n  \"budget\": 56000,\n  \"status\": \"planned\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Response shape\", () => { const j=pm.response.json();pm.expect(j).to.include.keys(\"id\",\"title\",\"country\",\"startDate\",\"budget\",\"status\");pm.expect(j.id).to.be.a(\"string\");pm.expect(j.budget).to.equal(56000); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Add destination (transaction)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/trips/{{tripId}}/destinations",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"{{destName}}\",\n  \"country\": \"KZ\",\n  \"latitude\": 51.1,\n  \"longitude\": 71.4,\n  \"visitOrder\": 1,\n  \"nights\": 2\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Response shape\", () => { const j=pm.response.json();pm.expect(j).to.include.keys(\"destinationId\",\"id\",\"name\",\"visitOrder\",\"nights\");pm.collectionVariables.set(\"destinationId\",j.destinationId); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Duplicate order rollback",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/trips/{{tripId}}/destinations",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"{{destName}} rollback\",\n  \"country\": \"KZ\",\n  \"visitOrder\": 1,\n  \"nights\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"Response shape\", () => { const j=pm.response.json();pm.expect(j).to.have.property(\"error\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List destinations",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/trips/{{tripId}}/destinations"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Response shape\", () => { const j=pm.response.json();pm.expect(j).to.be.an(\"array\").with.lengthOf(1);pm.expect(j[0].destinationId).to.equal(pm.collectionVariables.get(\"destinationId\")); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Detail with related record",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/trips/{{tripId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Response shape\", () => { const j=pm.response.json();pm.expect(j).to.include.keys(\"id\",\"title\",\"country\",\"startDate\",\"budget\",\"status\");pm.expect(j.id).to.be.a(\"string\");pm.expect(j.destinations).to.be.an(\"array\").with.lengthOf(1); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject deleting referenced trip",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/trips/{{tripId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"Response shape\", () => { const j=pm.response.json();pm.expect(j).to.have.property(\"error\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Validation bad body",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/trips",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"{{tripTitle}}\",\n  \"country\": \"KZ\",\n  \"startDate\": \"2027-10-10\",\n  \"endDate\": \"2027-10-12\",\n  \"budget\": -1,\n  \"status\": \"planned\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Response shape\", () => { const j=pm.response.json();pm.expect(j).to.have.property(\"error\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bad id",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/trips/not-a-uuid"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Response shape\", () => { const j=pm.response.json();pm.expect(j).to.have.property(\"error\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Missing id",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/trips/00000000-0000-4000-8000-000000000000"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Response shape\", () => { const j=pm.response.json();pm.expect(j).to.have.property(\"error\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid query limit",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/trips?limit=51"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Response shape\", () => { const j=pm.response.json();pm.expect(j).to.have.property(\"error\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Report",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/reports/destinations?from=2027-01-01&to=2027-12-31"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Response shape\", () => { const j=pm.response.json();pm.expect(j).to.be.an(\"array\");pm.expect(j[0]).to.include.keys(\"name\",\"visits\",\"nights\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid report date",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/reports/destinations?from=bad"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Response shape\", () => { const j=pm.response.json();pm.expect(j).to.have.property(\"error\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Weather external",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/external/weather?latitude=51.1&longitude=71.4"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Response shape\", () => { const j=pm.response.json();pm.expect(j.temperatureC).to.be.a(\"number\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Weather cached",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/external/weather?latitude=51.1&longitude=71.4"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Response shape\", () => { const j=pm.response.json();pm.expect(j.temperatureC).to.be.a(\"number\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Trip weather enrichment",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/trips/{{tripId}}?include=external"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Response shape\", () => { const j=pm.response.json();pm.expect(j).to.include.keys(\"id\",\"title\",\"country\",\"startDate\",\"budget\",\"status\");pm.expect(j.id).to.be.a(\"string\");pm.expect(j.external.weather.temperatureC).to.be.a(\"number\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Exchange external",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/external/exchange?q=USD&amount=10"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Response shape\", () => { const j=pm.response.json();pm.expect(j).to.include.keys(\"rateKZT\",\"convertedKZT\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Optional country v5 (requires key)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/external/country?q=KZ"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const expected=Number(pm.environment.get(\"countryExpectedStatus\")||502);",
+              "pm.test(\"Country status\",()=>pm.response.to.have.status(expected));",
+              "pm.test(\"Response shape\",()=>{ const j=pm.response.json(); if(expected===200)pm.expect(j).to.include.keys(\"name\",\"capital\",\"currencies\",\"languages\",\"populationDensity\");else pm.expect(j).to.have.property(\"error\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid country",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/external/country?q=ZZ"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Response shape\", () => { const j=pm.response.json();pm.expect(j).to.have.property(\"error\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Broken upstream (alternate server)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{failureBaseUrl}}/api/external/weather?latitude=51&longitude=71"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 502\", () => pm.response.to.have.status(502));",
+              "pm.test(\"Response shape\", () => { const j=pm.response.json();pm.expect(j).to.have.property(\"error\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create disposable trip",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/trips",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"{{tripTitle}} disposable\",\n  \"country\": \"KZ\",\n  \"startDate\": \"2027-10-10\",\n  \"endDate\": \"2027-10-12\",\n  \"budget\": 45000,\n  \"status\": \"planned\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Response shape\", () => { const j=pm.response.json();pm.expect(j).to.include.keys(\"id\",\"title\",\"country\",\"startDate\",\"budget\",\"status\");pm.expect(j.id).to.be.a(\"string\");pm.collectionVariables.set(\"deleteId\",j.id); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Delete unreferenced trip",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/trips/{{deleteId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 204\", () => pm.response.to.have.status(204));",
+              "pm.test(\"Response shape\", () => { pm.expect(pm.response.text()).to.equal(\"\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify deletion",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/trips/{{deleteId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Response shape\", () => { const j=pm.response.json();pm.expect(j).to.have.property(\"error\"); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
