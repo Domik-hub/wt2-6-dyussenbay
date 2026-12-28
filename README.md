@@ -1,95 +1,103 @@
-# Travel Planner · Assignment 2
+# Travel Planner - Assignment 3 (Variant 6)
+Dyussenbay Damir, SE-2523
 
-Web Technologies 2 · Variant 6 · Dyussenbay Damir · SE-2523
+This is the A2 Express/EJS app with PostgreSQL storage for trips and itineraries. The A1 calculator and history pages still work; calculator history is separate from the three domain tables.
 
-Track trips by country, date, budget and status. Use the separate A1 calculator to estimate fuel and toll costs.
+## Start
+1. Install Node.js 24+ and PostgreSQL 14+.
+2. Create a separate PostgreSQL database (for example travel_planner) and an account that owns it. Never use an existing class database.
+3. `npm install`
+4. Copy .env.example to .env and replace DATABASE_URL with your own connection string.
+5. `npm run db:setup`
+6. `npm start`. Open http://localhost:3000/trips.
 
-## Run
+### Optional portable Windows setup
+After npm install, use npm run db:local to start a dedicated loopback-only PostgreSQL cluster in ignored .local-db/ and create an ignored .env with a random local password. Then npm run db:setup and npm start; the helper uses port 3002 so it does not conflict with A2. Stop the app with Ctrl+C and the database with npm run db:local:stop. Existing .env files are never overwritten. The helper is not required if PostgreSQL is already installed.
 
-Use Node.js 24+. Extract the entire ZIP and open the folder with package.json, student.json and server.js. On Windows PowerShell you can use npm.cmd in place of npm.
+No real credentials go in Git. The one pg Pool is used by every repository and closes on SIGINT/SIGTERM. I chose pg instead of an ORM because SQL is visible and easy to explain at the defense.
 
-```sh
-npm ci
-npm test
-npm start
+## ER diagram
+
+```mermaid
+erDiagram
+  TRIPS ||--o{ TRIP_DESTINATIONS : contains
+  DESTINATIONS ||--o{ TRIP_DESTINATIONS : appears_in
+  TRIPS {
+    uuid id PK
+    varchar title
+    char country
+    date start_date
+    date end_date
+    numeric budget
+    text status
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  DESTINATIONS {
+    uuid id PK
+    varchar name
+    char country
+    float latitude
+    float longitude
+    timestamptz created_at
+  }
+  TRIP_DESTINATIONS {
+    uuid id PK
+    uuid trip_id FK
+    uuid destination_id FK
+    int visit_order
+    int nights
+    timestamptz created_at
+  }
 ```
 
-Open [localhost:3000](http://localhost:3000). Set PORT in the shell to change ports. Use `npm run dev` for watch mode. Only Express 5 and EJS are runtime dependencies. Supertest is for tests.
+A trip has many link rows (1:N). A destination has many link rows (1:N). Therefore trips and destinations are M:N. The link keeps visit order and nights. RESTRICT on both foreign keys avoids silently deleting itinerary history. A trip with a recorded visit cannot be deleted: HTTP 409. The database rejects duplicate trip title/country/start date, duplicate destination name/country, repeated visit order and repeated trip/destination pair. These are useful UNIQUE rules rather than duplicate IDs alone.
 
-## Variant 6 · Trip
+CHECK constraints protect dates, budget, status, country format, latitude/longitude, order and nights. Indexes cover the two foreign keys, title, country and status. Title/country searches currently use case-insensitive substring matching; ordinary B-tree indexes primarily help sorting/exact lookups, not arbitrary middle-substring searches.
 
-The main resource follows **01_Domain_Variants.docx**, variant 6. All six fields are required. The code uses ISO 3166-1 alpha-2 for country and the same currency as the A1 calculator.
+## API
 
-| Field | Example | Rule |
+| Method | Path | Meaning |
 |---|---|---|
-| title | Mountain weekend | 1–200 characters after trimming |
-| country | KZ | One of 249 uppercase two-letter codes from the local iso-codes list in lib/countries.json |
-| startDate | 2027-07-10 | Valid YYYY-MM-DD date |
-| endDate | 2027-07-11 | Valid date on or after departure |
-| budget | 40000 | Number ≥ 0 in KZT |
-| status | planned | planned, ongoing or done |
+| GET | /api/trips?q=&status=&sort=&order=&page=&limit= | data + meta, limit <= 50 |
+| GET | /api/trips/:id | trip and ordered destinations in one JOIN |
+| POST | /api/trips | create; 201 + Location |
+| PUT | /api/trips/:id | replace editable fields |
+| DELETE | /api/trips/:id | 204 or 409 if referenced |
+| GET | /api/trips/:id/destinations | itinerary array |
+| POST | /api/trips/:id/destinations | create/link a destination; transaction |
+| GET | /api/reports/destinations?from=&to= | visits and nights per destination |
+| GET | /api/external/country?q=KZ | optional authenticated REST Countries v5 |
+| GET | /api/external/weather?latitude=51.1&longitude=71.4 | rounded current weather |
+| GET | /api/external/exchange?q=USD&amount=10 | rate and amount in KZT |
+| GET | /api/trips/:id?include=external | weather enrichment for the first destination; optional country data |
+| GET | /api/calculate | existing A1 calculator |
+| GET/DELETE | /api/history | existing calculator history |
 
-**Business rule.** In services/trips.service.js, checkDates rejects an early return before writing anything. The error handler shows the form with the original input and HTTP 400. Same-day travel is valid.
+Trip example: `{"title":"Weekend","country":"KZ","startDate":"2027-01-10","endDate":"2027-01-12","budget":50000,"status":"planned"}`.
 
-Ten example records in data/trips.json include UUIDs, createdAt, updatedAt and the author's name in the first title. The server generates metadata and keeps id and createdAt on update. Each repository queues writes and renames a temporary file. Run one process per data directory.
+New destination: `{"name":"Burabay","country":"KZ","latitude":53.08,"longitude":70.31,"visitOrder":1,"nights":2}`. Or send an existing destinationId with visitOrder and nights. Inserting a new destination and its itinerary row runs in one transaction. First lock the trip with SELECT FOR UPDATE; then INSERT destination; then INSERT link. Try the same visitOrder with a new destination name to cause a UNIQUE violation. ROLLBACK removes the new destination too. Existing destination linking uses the same transaction.
 
-## Separate A1 calculator
+## Report SQL
 
-Trip creation needs no driving inputs. The calculator stores its own history in data/history.json.
+```sql
+SELECT d.id,d.name,d.country,COUNT(td.id)::int AS visits,
+       COALESCE(SUM(td.nights),0)::int AS nights
+FROM destinations d
+JOIN trip_destinations td ON d.id=td.destination_id
+JOIN trips t ON t.id=td.trip_id
+WHERE ($1::date IS NULL OR t.start_date >= $1::date)
+  AND ($2::date IS NULL OR t.start_date <= $2::date)
+GROUP BY d.id,d.name,d.country
+ORDER BY visits DESC,d.name;
+```
 
-| A1 field | Unit | Inclusive range |
-|---|---|---|
-|distance|km|0.01–100000|
-|consumption|L/100 km|0.01–200|
-|fuelPrice|KZT/L|0.01–100000|
-|passengers|people, integer|1–100|
-|tolls|KZT|0–10000000|
+All user values are parameters, not concatenated strings. ORDER BY columns come from a whitelist because $1 cannot represent a column identifier. The error middleware handles PostgreSQL codes 23505 (409), 23503 (409 or 400), 23514 (400), 22P02 (400). PostgreSQL 19 also sends 23001 for RESTRICT, mapped to 409. Raw DB error messages are logged server-side, not returned.
 
-At 250 km, 8 L/100 km and 200 KZT/L, 20 L costs 4,000 KZT. With 1,000 KZT tolls, four people pay 1,250 KZT each.
+## External APIs
+Open-Meteo returns rounded temperature/wind and weather code. ExchangeRate-API returns rates and the amount converted to KZT. Both work without keys, and the detail endpoint enriches a saved trip using the coordinates of its first destination. REST Countries v3.1 has been shut down; the maintained v5 requires a real bearer API key (optional COUNTRIES_API_KEY in .env). See https://restcountries.com/docs/countries/legacy-api-deprecation. The optional country route returns a safe 502 while unconfigured, and the country enrichment is omitted. With a real key, it returns name, capital, currencies, languages, population and computed density. No key is required for the two other APIs or weather enrichment. Base URLs are configurable in .env. All requests are server-side, use global fetch, a 5-second timeout and response.ok. Only successful responses are cached 10 minutes. A repeated identical lookup does not make another upstream request.
 
-## Pages
+## Tests and Postman
+Import postman/travel-planner.postman_collection.json and postman/local.postman_environment.json. The saved baseUrl is 3002 for the Windows helper; change it to 3000 if using .env.example. Set countryExpectedStatus=200 only if a working REST Countries key is configured. Run requests in order; a newly created id is saved in a collection variable. Each request has status and shape assertions. For the upstream error case, run a second instance against the same dedicated test database with PORT=3001 and WEATHER_API_URL=http://127.0.0.1:1 (different terminal); the Postman failureBaseUrl points to it. The client cannot choose upstream URLs because that would be unsafe.
 
-|Method|Path|Behavior|
-|---|---|---|
-|GET|/|200 home and navigation|
-|GET|/about|200 author and domain|
-|GET|/trips|200 list, 400 invalid filters|
-|GET|/trips/new|200 blank form|
-|POST|/trips|303 details or 400 with values and errors|
-|GET|/trips/:id|200 details or 404|
-|GET|/trips/:id/edit|200 populated form or 404|
-|POST|/trips/:id|303 details, 400 or 404|
-|POST|/trips/:id/delete|Browser confirmation, 303 list or 404|
-|GET|/calculator|200 form or result with A1 query, 400 invalid query|
-|POST|/calculate|200 A1 calculation or 400|
-|GET|/history|200 last ten calculations|
-
-Trip writes redirect with a feedback message. Try [/trips?q=a&status=planned&sort=budget&order=desc&page=1&limit=2](http://localhost:3000/trips?q=a&status=planned&sort=budget&order=desc&page=1&limit=2). Search ignores case across title and country code. Sort by startDate (default), endDate, title, country or budget in asc (default) or desc order. Pages start at 1 and show 4 trips by default (limit 1–100).
-
-## JSON
-
-|Method|Path|Behavior|
-|---|---|---|
-|GET|/api/trips|200 full matching array with same search, filter and sort, 400 invalid options|
-|GET|/api/trips/:id|200 object or 404 NotFound|
-|GET|/api/calculate|200 input, result and calculatedAt or 400 field errors|
-|GET|/api/history|200 newest first, limit 1–100, default 20 or 400|
-|DELETE|/api/history|204 clear A1 calculation history|
-
-[Try the calculator](http://localhost:3000/api/calculate?distance=250&consumption=8&fuelPrice=200&passengers=4&tolls=1000). Successful calculator submissions, including GET calculations, append to A1 history. Trip reads never change history. The only history deletion endpoint is the legacy A1 operation.
-
-## Walkthrough and evidence
-
-The tests use temporary files so local edits do not affect them. The 29 tests include 17 Supertest scenarios. Routes select middleware and controllers. HTML and JSON reads share controllers and services. Services apply domain rules and repositories own file access. See [defense notes](DEFENSE.md) and [AI disclosure](AI_USAGE.md).
-
-### Filtered list
-![Sorted trips and pagination](screenshots/a2-list.png)
-### Invalid return date
-![Form with saved input and date feedback](screenshots/a2-errors.png)
-### Trip details
-![Trip fields and budget](screenshots/a2-details.png)
-### Unknown path
-![404 response](screenshots/a2-404.png)
-### Escaping
-The safe substitute for the assignment's script example uses harmless `<b>Mountain route</b>`. Chromium showed the literal title and found no nested bold element or script node. Supertest checks encoded HTML. No executable payload was submitted.
-![Literal markup displayed as text](screenshots/a2-escaped.png)
+`npm test` runs calculator and HTTP page tests plus an isolated PostgreSQL integration suite using the embedded-postgres development package. The production app still uses normal PostgreSQL and pg. Integration tests verify real SQL, rollback, all response types, and deterministic external failure/cache with a local stub. A live public upstream depends on network availability.

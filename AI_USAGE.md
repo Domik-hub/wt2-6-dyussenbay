@@ -1,9 +1,2 @@
 # AI usage
-
-I chose Travel Planner as my topic. I used AI for help with testing, understanding the calculation logic, and preparing the README and screenshots.
-
-## Assignment 2
-
-I migrated the app to Express and built the CRUD pages for trips. I updated the trip fields, API, and sample data. I kept the calculator inputs separate from the trip data and left the A1 calculator and its unit tests unchanged.
-
-Codex helped me run the tests, check the pages in Chromium, and take screenshots. 
+I used ChatGPT to understand the assignment, prepare the PostgreSQL repositories, routes, tests and documentation. The generated code is checked through the real project entry point and a separate test database. I need to understand the schema, transaction, SQL parameters, error mapping and API cache for the defense. No database passwords are included.

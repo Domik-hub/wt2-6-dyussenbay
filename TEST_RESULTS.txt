@@ -1,0 +1,35 @@
+Final cloud test: PostgreSQL 19 via embedded test binary; Node.js 24.24.0; a2-final da593d262dac47f12639f304713c93bd684e5e14.
+Actual npm test output (selected lines):
+PostgreSQL started on isolated loopback port.
+db:setup passed.
+Seed counts 10/8/11 verified.
+No-key weather enrichment + safe optional country 502 verified.
+Verified: setup x2, 10/8/11 seed counts, SQL injection safely parameterized, EJS, all R5 APIs, rollback, report, cache and external 400/404/502/504.
+✔ A3 actual PostgreSQL and npm start integration (13394.270807ms)
+✔ shared trip with tolls (2.207452ms)
+✔ highway without tolls (2.377529ms)
+✔ one person pays the full fare (0.31112ms)
+✔ smallest accepted distance (0.470236ms)
+✔ maximum group size (0.219779ms)
+✔ fractional fuel consumption and price (0.185466ms)
+✔ round only for display (0.194061ms)
+✔ external invalid input does not call upstream (26.621893ms)
+✔ unconfigured country v5 fails safely without calling upstream (0.711216ms)
+✔ form, stylesheet, about, status codes and Allow header (892.900725ms)
+✔ invalid form preserves values and API reports every invalid field (362.245129ms)
+✔ concurrent API and form calculations survive reload and clear correctly (576.418494ms)
+✔ large known-length and streamed request bodies receive 413 (28.631806ms)
+✔ corrupt history gives generic 500 and preserves the file (20.190233ms)
+✔ trip service passes a parsed, safe pagination request to the repository (5.096775ms)
+✔ invalid dates and sort options are rejected before repository calls (25.142777ms)
+ℹ tests 17
+ℹ pass 17
+ℹ fail 0
+ℹ skipped 0
+ℹ duration_ms 14118.19681
+
+Windows before country-v5 migration: npm test 16/16, isolated local helper db:setup ready, npm start port 3002. Live HTTP list 200 / trips HTML 200 / SQL report 200 / Open-Meteo 200 / ExchangeRate 200.
+Final cloud client live: weather 2466 ms, cached repeat 0 ms; 10 USD converted to KZT 4595.14; unconfigured optional country v5 502.
+REST Countries v3.1 provider deprecation independently confirmed; v5 real account not configured. Final country v5 route tested with fixture and no-key error; Open-Meteo enrichment works without key.
+Postman collection imported-format JSON statically verified; actual endpoint behavior tested by npm integration. Postman runner not executed.
+No fake screenshots. No Git commits created, no push, PR, tag, or LMS submission.
