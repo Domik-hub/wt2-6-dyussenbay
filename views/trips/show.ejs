@@ -9,6 +9,11 @@
   <div><small>Return</small><br><%= trip.endDate %></div>
   <div><small>Updated</small><br><%= trip.updatedAt.slice(0, 10) %></div>
 </section>
+<% if (trip.destinations?.length) { %>
+<h2>Itinerary</h2>
+<ol><% trip.destinations.forEach(d => { %><li><%= d.name %> - <%= d.nights %> nights</li><% }) %></ol>
+<% } %>
+<p><a href="/api/trips/<%= trip.id %>?include=external">Weather information (JSON)</a></p>
 <form class="row" method="post" action="/trips/<%= trip.id %>/delete" onsubmit="return confirm('Delete this trip?')">
   <a class="button" href="/trips/<%= trip.id %>/edit">Edit trip</a>
   <a href="/trips">All trips</a>
